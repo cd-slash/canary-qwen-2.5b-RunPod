@@ -1,0 +1,54 @@
+# Git
+.git
+.gitignore
+.github
+
+# Docker
+docker-compose*.yml
+Dockerfile
+.dockerignore
+
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info
+dist
+build
+*.whl
+
+# Virtual environments
+venv
+env
+ENV
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Local data and cache directories
+cache/
+data/
+logs/
+models/
+
+# Documentation
+README.md
+DEPLOYMENT_LOG.md
+*.md
+
+# Environment files
+.env
+.env.local
+.env.example
+
+# OS
+.DS_Store
+Thumbs.db

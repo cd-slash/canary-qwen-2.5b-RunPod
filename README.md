@@ -1,6 +1,6 @@
-# Canary-Qwen-2.5B RunPod Deployment
+# Canary-Qwen-2.5B Speech Recognition
 
-A dockerized deployment of NVIDIA's Canary-Qwen-2.5B speech recognition model for RunPod, featuring a Gradio interface for audio transcription and LLM-powered text analysis.
+A dockerized deployment of NVIDIA's Canary-Qwen-2.5B speech recognition model, featuring a Gradio interface for audio transcription and LLM-powered text analysis. Works on RunPod or locally with Docker.
 
 [![Docker Hub](https://img.shields.io/docker/pulls/gemneye/canary-qwen-2.5b-runpod?logo=docker)](https://hub.docker.com/r/gemneye/canary-qwen-2.5b-runpod)
 [![Build Status](https://github.com/sruckh/canary-qwen-2.5b-RunPod/actions/workflows/docker-build.yml/badge.svg)](https://github.com/sruckh/canary-qwen-2.5b-RunPod/actions/workflows/docker-build.yml)
@@ -14,13 +14,105 @@ This container provides:
 - **Gradio Interface**: User-friendly web interface for audio upload and processing
 - **RunPod Optimized**: Slim container with host-based model and dependency management
 
-## 🚀 Quick Start on RunPod
+## 🚀 Quick Start
 
-### 1. Deploy Container
-To deploy, use the following command, which mounts a local directory for caching:
+### Option 1: Local Docker (Recommended for Most Users)
+
+#### Prerequisites
+- Docker and Docker Compose installed
+- (Optional) NVIDIA GPU with nvidia-docker for faster processing
+- At least 20GB free disk space for model cache
+- 8GB+ RAM recommended
+
+#### Steps
+
+1. **Clone the repository**
+```bash
+git clone https://github.com/sruckh/canary-qwen-2.5b-RunPod.git
+cd canary-qwen-2.5b-RunPod
+```
+
+2. **Create local directories**
+```bash
+mkdir -p cache data logs
+```
+
+3. **Configure environment (optional)**
+```bash
+cp .env.example .env
+# Edit .env to customize port, GPU settings, etc.
+```
+
+4. **Start the container**
+
+**With GPU (if you have NVIDIA GPU):**
+```bash
+# Edit docker-compose.local.yml and uncomment the GPU sections
+# Then run:
+docker-compose -f docker-compose.local.yml up -d
+```
+
+**CPU-only (no GPU required):**
+```bash
+# GPU sections are commented by default
+docker-compose -f docker-compose.local.yml up -d
+```
+
+5. **Access the interface**
+Open your browser to: `http://localhost:7860`
+
+The first startup will take several minutes as it downloads the model (~5-10GB) from HuggingFace.
+
+6. **Monitor progress**
+```bash
+# View logs
+docker-compose -f docker-compose.local.yml logs -f
+
+# Check status
+docker-compose -f docker-compose.local.yml ps
+```
+
+7. **Stop the container**
+```bash
+docker-compose -f docker-compose.local.yml down
+```
+
+#### Quick Run with Pre-built Image
+If you want to use the pre-built image without building:
+```bash
+# Edit docker-compose.local.yml: comment out 'build' section, uncomment 'image' line
+# Then run the same commands as above
+```
+
+#### Alternative: Docker Run Command
+```bash
+# CPU-only
+docker run -d \
+  --name canary-qwen \
+  -p 7860:7860 \
+  -v $(pwd)/cache:/root/.cache:rw \
+  -v $(pwd)/data:/data:rw \
+  -v $(pwd)/logs:/app/logs:rw \
+  --shm-size=2g \
+  gemneye/canary-qwen-2.5b-runpod:latest
+
+# With GPU
+docker run -d \
+  --name canary-qwen \
+  --gpus all \
+  -p 7860:7860 \
+  -v $(pwd)/cache:/root/.cache:rw \
+  -v $(pwd)/data:/data:rw \
+  -v $(pwd)/logs:/app/logs:rw \
+  --shm-size=2g \
+  gemneye/canary-qwen-2.5b-runpod:latest
+```
+
+### Option 2: RunPod Deployment
+
+To deploy on RunPod, use the following command:
 
 ```bash
-# Use the built container image from Docker Hub
 docker run -d \
   --name canary-qwen \
   --gpus all \
@@ -30,8 +122,22 @@ docker run -d \
   gemneye/canary-qwen-2.5b-runpod:latest
 ```
 
-
 ## 📁 Directory Structure
+
+### Local Docker Setup
+```
+canary-qwen-2.5b-RunPod/
+├── cache/                  # HuggingFace model cache (auto-created)
+├── data/                   # Temporary audio files (auto-created)
+├── logs/                   # Application logs (auto-created)
+├── app.py                  # Main application
+├── Dockerfile              # Docker image definition
+├── docker-compose.local.yml  # Local Docker configuration
+├── .env                    # Environment configuration (copy from .env.example)
+└── .env.example            # Example environment variables
+```
+
+### RunPod Setup
 
 ```
 /workspace/
@@ -83,28 +189,44 @@ docker run -d \
 
 ## 🛠️ Development and Customization
 
-### Building the Container
+### Building the Container Locally
 ```bash
 # Clone and build
 git clone https://github.com/sruckh/canary-qwen-2.5b-RunPod.git
 cd canary-qwen-2.5b-RunPod
+
+# Build with Docker
 docker build -t canary-qwen-2.5b .
+
+# Or build with Docker Compose
+docker-compose -f docker-compose.local.yml build
 ```
 
-### Local Development (No GPU)
-For development without GPU access:
+### Local Development
+The `docker-compose.local.yml` file is pre-configured for local development:
+
 ```bash
-# Edit docker-compose.yml to comment out GPU sections
-# Then run
-docker-compose up --build
+# Start in development mode (with auto-rebuild)
+docker-compose -f docker-compose.local.yml up --build
+
+# Run in foreground to see logs
+docker-compose -f docker-compose.local.yml up
+
+# Run in background
+docker-compose -f docker-compose.local.yml up -d
 ```
 
 ### Customizing the Interface
 Edit `app.py` to modify:
 - UI layout and styling
-- Processing parameters
+- Processing parameters (temperature, top_p, max_tokens)
 - Model configuration
 - Response formatting
+
+After making changes, rebuild the container:
+```bash
+docker-compose -f docker-compose.local.yml up --build
+```
 
 ## 📊 Performance Specifications
 
@@ -150,33 +272,79 @@ The model supports two modes:
 
 ### Common Issues
 
+#### Container Won't Start
+```bash
+# Check container status
+docker-compose -f docker-compose.local.yml ps
+
+# View logs
+docker-compose -f docker-compose.local.yml logs
+
+# Check disk space (need 20GB+ for model)
+df -h
+```
+
+#### Model Download Issues
+The first run downloads ~5-10GB from HuggingFace. This can take time:
+```bash
+# Monitor download progress
+docker-compose -f docker-compose.local.yml logs -f
+
+# If download fails, clear cache and retry
+rm -rf cache/*
+docker-compose -f docker-compose.local.yml restart
+```
+
+#### GPU Not Detected
+```bash
+# Check GPU availability (on host)
+nvidia-smi
+
+# Check nvidia-docker installation
+docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu22.04 nvidia-smi
+
+# Ensure GPU sections in docker-compose.local.yml are uncommented
+```
+
 #### Model Not Loading
 ```bash
-# Check model path
-ls -la /models/canary-qwen-2.5b/
-
 # Check GPU availability
 nvidia-smi
 
-# Check logs
-docker logs canary-qwen
+# Check container logs
+docker logs canary-qwen-2.5b-local
+
+# Check cache directory
+ls -la cache/huggingface/
 ```
 
 #### Audio Processing Errors
-- Ensure audio file is valid format
+- Ensure audio file is valid format (WAV, MP3, FLAC, etc.)
 - Check file size (<100MB recommended)
 - Verify audio duration (<40 seconds optimal)
+- Try converting to 16kHz mono WAV first
 
 #### Memory Issues
 - Reduce batch size in model configuration
 - Ensure sufficient GPU memory (8GB+)
-- Monitor memory usage with `nvidia-smi`
+- For CPU-only: Ensure 16GB+ system RAM
+- Monitor memory usage with `nvidia-smi` (GPU) or `htop` (CPU)
+
+#### Port Already in Use
+```bash
+# Change port in .env file
+echo "HOST_PORT=7861" >> .env
+
+# Or stop conflicting service
+sudo lsof -i :7860
+```
 
 ### Performance Optimization
-- Use 16kHz mono audio for best performance
-- Keep audio segments under 40 seconds
-- Enable GPU acceleration
-- Use SSD storage for model files
+- **Use GPU**: GPU is 10-50x faster than CPU for inference
+- **Audio Format**: Use 16kHz mono WAV for best performance
+- **Segment Length**: Keep audio segments under 40 seconds
+- **Storage**: Use SSD storage for model cache
+- **Shared Memory**: Increase `shm_size` in docker-compose.local.yml if needed
 
 ## 📄 License
 
@@ -200,4 +368,4 @@ For issues and questions:
 
 ---
 
-**Note**: This container is optimized for RunPod deployment with GPU acceleration. Local development without GPU is possible but will have limited functionality.
+**Note**: This container works both on RunPod and locally with Docker. GPU acceleration is recommended for best performance but CPU-only operation is supported. See the Quick Start section for detailed local setup instructions.
